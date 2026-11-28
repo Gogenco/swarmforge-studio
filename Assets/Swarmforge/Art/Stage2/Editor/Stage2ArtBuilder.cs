@@ -381,7 +381,7 @@ namespace Swarmforge.Art.Editor
             string source = Root + "/Textures/P12_" + type + "_";
             Texture2D albedo = RequireTexture(source + "Albedo.png", false, false);
             Texture2D normal = RequireTexture(source + "Normal.png", true, false);
-            Texture2D mask = RequireTexture(source + "Mask.png", false, true);
+            Texture2D mask = RequireTexture(type == "Asphalt" ? Root + "/Textures/P13B_Asphalt_WetMask.png" : source + "Mask.png", false, true);
             string assetPath = Output + "Materials/P12_" + type + ".mat";
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
             if (mat == null)
@@ -507,7 +507,8 @@ namespace Swarmforge.Art.Editor
             mesh.SetUVs(0, chunk.UVs);
             mesh.SetTriangles(chunk.Triangles, 0);
             mesh.RecalculateNormals();
-            mesh.RecalculateTangents(); // URP normal maps need tangent space.
+            if (layer == "Asphalt" || layer == "Grass" || layer == "Pavement" || layer == "CityGlass")
+                mesh.RecalculateTangents(); // URP normal maps need tangent space; atlas UVs are constant.
             mesh.RecalculateBounds();
             if (create) AssetDatabase.CreateAsset(mesh, path);
             else EditorUtility.SetDirty(mesh);
