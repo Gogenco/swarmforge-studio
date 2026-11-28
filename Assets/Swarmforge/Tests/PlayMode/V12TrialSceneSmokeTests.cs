@@ -29,9 +29,64 @@ namespace Swarmforge.Tests
             Assert.That(entry.CurrentSnapshot.BaseHP, Is.EqualTo(3));
             Assert.That(entry.CurrentSnapshot.FortressHP, Is.EqualTo(40));
             var probe = GameObject.Find("V12_Trial_City_Reflection");
-            Assert.That(probe, Is.Not.Null, "Generate and bind P13B native art first.");
-            Assert.That(probe.GetComponent<ReflectionProbe>().resolution, Is.EqualTo(64));
+#if UNITY_EDITOR
+            if (UnityEditor.SessionState.GetBool(
+                "SWARMFORGE.P13B.AB.DisableRealtimeReflectionProbe", false))
+            {
+                Assert.That(probe, Is.Null,
+                    "Opt-in Editor A/B mode must omit the runtime probe.");
+            }
+            else
+#endif
+            {
+                Assert.That(probe, Is.Not.Null, "Generate and bind P13B native art first.");
+                Assert.That(probe.GetComponent<ReflectionProbe>().resolution, Is.EqualTo(64));
+            }
         }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator V12Trial_P13BOptInProbeAB_ChangesOnlyProbeNotP8Snapshot()
+        {
+            // This is the same test-only key used by the Editor menu and
+            // runtime View. Always restore it even if NUnit fails.
+            const string key = "SWARMFORGE.P13B.AB.DisableRealtimeReflectionProbe";
+            bool previous = UnityEditor.SessionState.GetBool(key, false);
+            try
+            {
+                UnityEditor.SessionState.SetBool(key, true);
+                SceneManager.LoadScene("V12_Trial");
+                yield return null;
+                yield return null;
+                Assert.That(GameObject.Find("V12_Trial_City_Reflection"), Is.Null);
+                var without = Object.FindFirstObjectByType<V12TrialEntryPoint>();
+                Assert.That(without, Is.Not.Null);
+                Assert.That(without.CurrentSnapshot, Is.Not.Null);
+                int config = without.CurrentSnapshot.ConfigHash;
+                int baseHP = without.CurrentSnapshot.BaseHP;
+                int fortHP = without.CurrentSnapshot.FortressHP;
+                int boxHP = without.CurrentSnapshot.BoxHP;
+
+                UnityEditor.SessionState.SetBool(key, false);
+                SceneManager.LoadScene("V12_Trial");
+                yield return null;
+                yield return null;
+                var with = Object.FindFirstObjectByType<V12TrialEntryPoint>();
+                Assert.That(with, Is.Not.Null);
+                Assert.That(GameObject.Find("V12_Trial_City_Reflection"), Is.Not.Null,
+                    "The default P13B reflection path must remain available.");
+                Assert.That(with.CurrentSnapshot.ConfigHash, Is.EqualTo(config));
+                Assert.That(with.CurrentSnapshot.BaseHP, Is.EqualTo(baseHP));
+                Assert.That(with.CurrentSnapshot.FortressHP, Is.EqualTo(fortHP));
+                Assert.That(with.CurrentSnapshot.BoxHP, Is.EqualTo(boxHP));
+                Assert.That(V12TrialSimulation.BoostFollowupDelayTicks, Is.EqualTo(8));
+            }
+            finally
+            {
+                UnityEditor.SessionState.SetBool(key, previous);
+            }
+        }
+#endif
 
         [UnityTest]
         public IEnumerator V12Trial_Stage2SevenNativePrefabsAreBoundWithoutChangingCombat()

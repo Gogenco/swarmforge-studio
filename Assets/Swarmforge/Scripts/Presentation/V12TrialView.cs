@@ -126,9 +126,22 @@ namespace Swarmforge.Presentation
             fill.color = new Color(.73f, .83f, 1f);
             fill.intensity = .38f;
             fill.shadows = LightShadows.None;
+            // P13B isolated AB test. OFF by default. SessionState exists ONLY
+            // inside the Unity Editor process and resets on Editor restart;
+            // the shipped Player retains the original reflection-probe path.
+            // No P8 gameplay/simulation command consults this diagnostic flag.
+#if UNITY_EDITOR
+            bool skipRealtimeProbeForAB = UnityEditor.SessionState.GetBool(
+                "SWARMFORGE.P13B.AB.DisableRealtimeReflectionProbe", false);
+            if (hasNativeArt && skipRealtimeProbeForAB)
+                Debug.Log("[SWARMFORGE P13B A/B] Runtime ReflectionProbe omitted " +
+                    "for this Editor session (not a URP importer repair).");
+#else
+            const bool skipRealtimeProbeForAB = false;
+#endif
             // One low-resolution, one-shot probe for the real wet road and glass.
-            // No per-frame cubemap rendering, no extra gameplay lights.
-            if (hasNativeArt)
+            // Baseline is unchanged: the probe still renders via scripting.
+            if (hasNativeArt && !skipRealtimeProbeForAB)
             {
                 var probeObject = new GameObject("V12_Trial_City_Reflection");
                 probeObject.transform.SetParent(root, false);
