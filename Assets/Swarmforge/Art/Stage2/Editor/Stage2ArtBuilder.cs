@@ -30,9 +30,9 @@ namespace Swarmforge.Art.Editor
         // Alphabetical index assignment below is deterministic across editor reloads.
         private static readonly Dictionary<string, string> Colors = new Dictionary<string, string>
         {
-            { "Mint", "#23D991" }, { "MintLight", "#B0FFE0" },
-            { "MintDark", "#0D5749" }, { "MintEdge", "#0A9E7D" },
-            { "Red", "#E5314C" }, { "RedLight", "#FF896A" },
+            { "Mint", "#35B92F" }, { "MintLight", "#B6F58A" },
+            { "MintDark", "#174A23" }, { "MintEdge", "#0A9E7D" },
+            { "Red", "#DD2927" }, { "RedLight", "#FF896A" },
             { "RedDark", "#5F1526" }, { "RedEdge", "#B91835" },
             { "Visor", "#66ECFF" }, { "VisorRed", "#FFCA78" },
             { "Metal", "#748EA5" }, { "MetalLight", "#CBDCE5" },
@@ -62,9 +62,9 @@ namespace Swarmforge.Art.Editor
             { "LeafGreen", "#2E813F" },
             { "LeafLight", "#67A949" },
             { "LeafLime", "#A4C65A" },
-            { "LeafOrange", "#C66B35" },
-            { "LeafRed", "#AC4350" },
-            { "LeafPink", "#ED8EAA" },
+            { "LeafOrange", "#DC8B27" },
+            { "LeafRed", "#C83B35" },
+            { "LeafPink", "#F18DBD" },
             { "LeafBlossom", "#F4BDD1" },
             { "FlowerWhite", "#FFF0D2" },
             { "FlowerYellow", "#FFD366" },
@@ -161,6 +161,9 @@ namespace Swarmforge.Art.Editor
             foreach (string name in Models)
             {
                 Dictionary<string, MeshChunk> chunks = ReadObj(Input + name + ".obj", uvForColor);
+                // P13B optional authored details are combined by existing material layer.
+                if (name == "S2_Arena" || name == "S2_FriendlyMiniBot" || name == "S2_RedEnemyRobot")
+                    AppendChunks(chunks, ReadObj(Input + name + "_P13B.obj", uvForColor));
                 var prefabRoot = new GameObject(name);
                 try
                 {
@@ -195,6 +198,19 @@ namespace Swarmforge.Art.Editor
             Debug.Log("SWARMFORGE Stage 2 P12 Art: seven rebuilt 3D prefabs generated, " +
                       "shared metal palette plus true PBR albedo/normal/mask PNG maps. " +
                       "Use Game View in Unity for actual visual acceptance.");
+        }
+
+        private static void AppendChunks(Dictionary<string, MeshChunk> target, Dictionary<string, MeshChunk> extra)
+        {
+            foreach (var pair in extra)
+            {
+                MeshChunk dst;
+                if (!target.TryGetValue(pair.Key, out dst)) { target.Add(pair.Key, pair.Value); continue; }
+                int start = dst.Vertices.Count;
+                dst.Vertices.AddRange(pair.Value.Vertices);
+                dst.UVs.AddRange(pair.Value.UVs);
+                foreach (int index in pair.Value.Triangles) dst.Triangles.Add(start + index);
+            }
         }
 
         private static Renderer[] BuildVisualLayers(
@@ -380,7 +396,7 @@ namespace Swarmforge.Art.Editor
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
             if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", normal);
-            if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", type == "Grass" ? .35f : .70f);
+            if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", type == "Grass" ? .35f : type == "Asphalt" ? .30f : .70f);
             if (mat.HasProperty("_MetallicGlossMap")) mat.SetTexture("_MetallicGlossMap", mask);
             if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 1f);
             // Multiply packed Mask.A smoothness by 1 (no extra suppression).
@@ -457,7 +473,7 @@ namespace Swarmforge.Art.Editor
             {
                 if (mat.HasProperty("_EmissionColor"))
                 {
-                    mat.SetColor("_EmissionColor", Color.white * .72f);
+                    mat.SetColor("_EmissionColor", Color.white * 1.35f);
                     mat.EnableKeyword("_EMISSION");
                 }
                 if (mat.HasProperty("_EmissionMap"))
@@ -491,6 +507,7 @@ namespace Swarmforge.Art.Editor
             mesh.SetUVs(0, chunk.UVs);
             mesh.SetTriangles(chunk.Triangles, 0);
             mesh.RecalculateNormals();
+            mesh.RecalculateTangents(); // URP normal maps need tangent space.
             mesh.RecalculateBounds();
             if (create) AssetDatabase.CreateAsset(mesh, path);
             else EditorUtility.SetDirty(mesh);
