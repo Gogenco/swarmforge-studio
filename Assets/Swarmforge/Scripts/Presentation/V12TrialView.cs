@@ -30,6 +30,7 @@ namespace Swarmforge.Presentation
         private readonly GameObject cannon;
         private readonly GameObject box;
         private readonly GameObject fortress;
+        private readonly GameObject playerBase;
         private readonly Camera camera;
 
         public V12TrialView(V12BalanceDefinition definition)
@@ -54,7 +55,7 @@ namespace Swarmforge.Presentation
                 // lawns and furniture are part of the one native city prefab.
                 // It is purely visual. Never duplicate the greybox road here.
                 PlaceArt("Trial_Art_Arena", art.Arena, new Vector3(0f, 0f, 0f), Vector3.one);
-                PlaceArt("Player_Base", art.PlayerBase,
+                playerBase = PlaceArt("Player_Base", art.PlayerBase,
                     new Vector3(0f, .015f, -1.5f), Vector3.one * .95f);
                 fortress = PlaceArt("P2_Enemy_Fortress", art.EnemyFortress,
                     new Vector3(0f, .015f, 18.35f), Vector3.one * .90f);
@@ -72,7 +73,7 @@ namespace Swarmforge.Presentation
                 Block("Left_Lane", laneMaterial, new Vector3(-2.0f, -.08f, 9f), new Vector3(3.7f, .1f, 19.4f));
                 Block("Right_Lane", laneMaterial, new Vector3(2.0f, -.08f, 9f), new Vector3(3.7f, .1f, 19.4f));
                 Block("Center_Divider", borderMaterial, new Vector3(0, -.01f, 9f), new Vector3(.08f, .1f, 19));
-                Block("Player_Base", borderMaterial, new Vector3(0, .48f, -1.5f), new Vector3(5, 1f, .75f));
+                playerBase = Block("Player_Base", borderMaterial, new Vector3(0, .48f, -1.5f), new Vector3(5, 1f, .75f));
                 fortress = Block("P2_Enemy_Fortress", destroyedMaterial,
                     new Vector3(0, 1.15f, 18.35f), new Vector3(4.8f, 2.3f, .9f));
                 cannon = Block("P2_Auto_Cannon", botMaterial,
@@ -88,12 +89,12 @@ namespace Swarmforge.Presentation
             cameraObject.transform.SetParent(root);
             cameraObject.tag = "MainCamera";
             camera = cameraObject.AddComponent<Camera>();
-            // P12 is closer and lower than the rejected P11 FOV55 camera.
+            // P13B reserves vertical space for the anchored base bars and HUD.
             // Zero yaw preserves the P8 projected cannon-rail aim mapping.
             camera.orthographic = false;
             camera.fieldOfView = PerspectiveVerticalFov;
-            camera.transform.position = new Vector3(0f, 11f, -9f);
-            camera.transform.LookAt(new Vector3(0f, 1f, 4f), Vector3.up);
+            camera.transform.position = new Vector3(0f, 12f, -10f);
+            camera.transform.LookAt(new Vector3(0f, 1f, 5f), Vector3.up);
             camera.nearClipPlane = .15f;
             camera.farClipPlane = 110f;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -107,8 +108,8 @@ namespace Swarmforge.Presentation
             lightObject.transform.rotation = Quaternion.Euler(53f, -42f, 0f);
             var light = lightObject.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color(1f, .975f, .94f);
-            light.intensity = 1.34f;
+            light.color = new Color(1f, .94f, .84f);
+            light.intensity = 1.45f;
             light.shadows = LightShadows.Soft;
             light.shadowStrength = .30f;
             light.shadowBias = .07f;
@@ -123,23 +124,59 @@ namespace Swarmforge.Presentation
             var fill = fillObject.AddComponent<Light>();
             fill.type = LightType.Directional;
             fill.color = new Color(.73f, .83f, 1f);
-            fill.intensity = .27f;
+            fill.intensity = .38f;
             fill.shadows = LightShadows.None;
+            // One low-resolution, one-shot probe for the real wet road and glass.
+            // No per-frame cubemap rendering, no extra gameplay lights.
+            if (hasNativeArt)
+            {
+                var probeObject = new GameObject("V12_Trial_City_Reflection");
+                probeObject.transform.SetParent(root, false);
+                probeObject.transform.position = new Vector3(0f, 2.2f, 8f);
+                var probe = probeObject.AddComponent<ReflectionProbe>();
+                probe.mode = ReflectionProbeMode.Realtime;
+                probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+                probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
+                probe.resolution = 64;
+                probe.size = new Vector3(18f, 12f, 30f);
+                probe.farClipPlane = 65f;
+                probe.clearFlags = ReflectionProbeClearFlags.SolidColor;
+                probe.backgroundColor = camera.backgroundColor;
+                probe.boxProjection = true;
+                probe.intensity = .85f;
+                probe.RenderProbe();
+            }
         }
 
         private const float CannonModelScale = .84f;
         // P9 model's authored front muzzle ends near +0.9535 local Z.
         // The root stays negative by this much; shot birth remains world Z=0.
         private const float Stage2MuzzleBackOffset = .9535f * CannonModelScale;
-        // P12 cinematic portrait proposal (Owner Unity validation required).
+        // P13B portrait proposal (Owner Unity validation required).
         // Exterior skyscraper crowns may clip to keep the P8 road, real
         // single left chest and both fortresses visibly playable.
-        private const float PerspectiveVerticalFov = 50f;
+        private const float PerspectiveVerticalFov = 58f;
         // P12 authored MiniBot has local Z depth 1.315; the true 8-tick
         // sequential x2 gap is at least ~.84 world units. Narrow ONLY the
         // render depth to prevent overlapping large heroes. True X/Z stays.
         private static readonly Vector3 NativeGreenScale = new Vector3(.78f, .80f, .57f);
         private static readonly Vector3 NativeRedScale = new Vector3(.72f, .72f, .72f);
+
+        // Screen-aligned UI is anchored to the actual visual model, not fixed
+        // screen coordinates. Enemy anchor remains above the intact fortress
+        // even when its model collapses on victory.
+        public Vector3 BaseHealthWorld(bool enemy)
+        {
+            if (enemy)
+                return fortress.transform.position + Vector3.up * (hasNativeArt ? 3.05f : 1.40f);
+            return playerBase.transform.TransformPoint(hasNativeArt ?
+                new Vector3(0f, .74f, -.81f) : new Vector3(0f, .15f, -.51f));
+        }
+
+        public Vector3 BaseHealthScreen(bool enemy)
+        {
+            return camera.WorldToScreenPoint(BaseHealthWorld(enemy));
+        }
 
         public Vector3 BoxLabelWorld()
         {

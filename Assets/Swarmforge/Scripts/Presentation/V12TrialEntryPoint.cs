@@ -114,6 +114,47 @@ namespace Swarmforge.Presentation
             if (sim.SubmitAim(sim.NextTick, ++commandSequence, aim)) lastAim = aim;
         }
 
+        private void DrawBaseHealth(V12TrialSnapshot snapshot, float scale, float width,
+            float height, GUIStyle title)
+        {
+            if (visuals == null) return;
+            DrawBaseBar(false, snapshot.BaseHP, definition.BaseHP, scale, width, height, title);
+            DrawBaseBar(true, snapshot.FortressHP, definition.FortressHP, scale, width, height, title);
+        }
+
+        private void DrawBaseBar(bool enemy, int current, int maximum, float scale,
+            float width, float height, GUIStyle title)
+        {
+            Vector3 projected = visuals.BaseHealthScreen(enemy);
+            if (projected.z <= 0f) return;
+            float barWidth = Mathf.Min(enemy ? 170f : 205f, width * .58f);
+            float x = projected.x / scale - barWidth * .5f;
+            float y = height - projected.y / scale - 17f;
+            var rect = new Rect(x, y, barWidth, 34f);
+            Color accent = enemy ? new Color(1f, .18f, .20f) : new Color(.14f, 1f, .34f);
+            Color oldColor = GUI.color;
+            GUI.color = accent;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = new Color(.025f, .055f, .065f, .98f);
+            GUI.DrawTexture(new Rect(x + 2, y + 2, barWidth - 4, 30), Texture2D.whiteTexture);
+            float fillWidth = (barWidth - 10) * V12BaseHealthDisplay.Fraction(current, maximum);
+            GUI.color = new Color(accent.r * .15f, accent.g * .15f, accent.b * .15f);
+            GUI.DrawTexture(new Rect(x + 5, y + 17, barWidth - 10, 12), Texture2D.whiteTexture);
+            if (fillWidth > 0f)
+            {
+                GUI.color = accent;
+                GUI.DrawTexture(new Rect(x + 5, y + 17, fillWidth, 12), Texture2D.whiteTexture);
+            }
+            GUI.color = Color.white;
+            var caption = new GUIStyle(title) { fontSize = 11 };
+            var value = new GUIStyle(title) { fontSize = 12 };
+            GUI.Label(new Rect(x + 3, y + 2, barWidth - 6, 14),
+                enemy ? "ENEMY BASE HP" : "BASE HP", caption);
+            GUI.Label(new Rect(x + 3, y + 15, barWidth - 6, 16),
+                V12BaseHealthDisplay.Label(current, maximum), value);
+            GUI.color = oldColor;
+        }
+
         private void OnGUI()
         {
             if (sim == null) return;
@@ -133,6 +174,7 @@ namespace Swarmforge.Presentation
             var line = new GUIStyle(title) { fontSize = 15, fontStyle = FontStyle.Normal };
             var button = new GUIStyle(GUI.skin.button) { fontSize = 17, fontStyle = FontStyle.Bold };
 
+            DrawBaseHealth(s, scale, width, height, title);
             if (suspended || s.Outcome != MatchOutcome.Playing)
             {
                 GUI.color = new Color(.025f, .04f, .08f, .90f);
@@ -198,6 +240,21 @@ namespace Swarmforge.Presentation
             GUI.Label(new Rect(20, hintY + 62, width - 40, 23),
                 "AUTO-FIRE: x1 1/s    x2 2/s", line);
             GUI.matrix = oldMatrix;
+        }
+    }
+
+    // Read-only display helpers; never write to the simulation.
+    public static class V12BaseHealthDisplay
+    {
+        public static float Fraction(int current, int maximum)
+        {
+            return maximum <= 0 ? 0f : Mathf.Clamp01((float)current / maximum);
+        }
+
+        public static string Label(int current, int maximum)
+        {
+            int max = Mathf.Max(0, maximum);
+            return Mathf.Clamp(current, 0, max) + "/" + max;
         }
     }
 }

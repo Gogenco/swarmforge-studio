@@ -7,6 +7,30 @@ namespace Swarmforge.Tests
     public sealed class V12Stage2ArtCatalogTests
     {
         [Test]
+        public void Stage2P13B_WetMaskAndSupplementalGeometryAreIntegrated()
+        {
+            var catalog = V12Stage2ArtCatalog.Load();
+            Assert.That(catalog, Is.Not.Null, "Regenerate P13B native art first.");
+            Assert.That(catalog.IsComplete, Is.True);
+            var mask = catalog.Arena.transform.Find("LOD0_Asphalt")
+                .GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_MetallicGlossMap");
+            Assert.That(mask, Is.Not.Null);
+            Assert.That(mask.name, Is.EqualTo("P13B_Asphalt_WetMask"));
+            int triangles = 0;
+            foreach (var filter in catalog.Arena.GetComponentsInChildren<MeshFilter>(true))
+                triangles += (int)filter.sharedMesh.GetIndexCount(0) / 3;
+            Assert.That(triangles, Is.GreaterThanOrEqualTo(64988));
+            foreach (var model in new[] { catalog.FriendlyMiniBot, catalog.RedEnemyRobot })
+            {
+                int lod0 = 0;
+                foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
+                    if (filter.name.StartsWith("LOD0_"))
+                        lod0 += (int)filter.sharedMesh.GetIndexCount(0) / 3;
+                Assert.That(lod0, Is.GreaterThanOrEqualTo(4344));
+            }
+        }
+
+        [Test]
         public void Stage2Catalog_GeneratedNativePrefabsAreCompleteAndCollisionFree()
         {
             // This test is intentionally a required Stage 2 acceptance gate.

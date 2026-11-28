@@ -11,6 +11,29 @@ namespace Swarmforge.Tests
     public sealed class V12TrialSceneSmokeTests
     {
         [UnityTest]
+        public IEnumerator V12Trial_P13BHealthDisplayUsesActualBalanceAndRestarts()
+        {
+            SceneManager.LoadScene("V12_Trial");
+            yield return null;
+            yield return null;
+            var entry = Object.FindFirstObjectByType<V12TrialEntryPoint>();
+            Assert.That(entry, Is.Not.Null);
+            Assert.That(entry.CurrentSnapshot.BaseHP, Is.EqualTo(3));
+            Assert.That(entry.CurrentSnapshot.FortressHP, Is.EqualTo(40));
+            Assert.That(V12BaseHealthDisplay.Label(entry.CurrentSnapshot.BaseHP, 3), Is.EqualTo("3/3"));
+            Assert.That(V12BaseHealthDisplay.Label(entry.CurrentSnapshot.FortressHP, 40), Is.EqualTo("40/40"));
+            Assert.That(V12BaseHealthDisplay.Fraction(2, 3), Is.EqualTo(2f / 3f).Within(.0001f));
+            Assert.That(V12BaseHealthDisplay.Fraction(39, 40), Is.EqualTo(.975f).Within(.0001f));
+            Assert.That(V12BaseHealthDisplay.Fraction(0, 3), Is.Zero);
+            entry.RestartMatch();
+            Assert.That(entry.CurrentSnapshot.BaseHP, Is.EqualTo(3));
+            Assert.That(entry.CurrentSnapshot.FortressHP, Is.EqualTo(40));
+            var probe = GameObject.Find("V12_Trial_City_Reflection");
+            Assert.That(probe, Is.Not.Null, "Generate and bind P13B native art first.");
+            Assert.That(probe.GetComponent<ReflectionProbe>().resolution, Is.EqualTo(64));
+        }
+
+        [UnityTest]
         public IEnumerator V12Trial_Stage2SevenNativePrefabsAreBoundWithoutChangingCombat()
         {
             // Artist-generated native Mesh/Material/Prefab assets must first be
@@ -69,7 +92,7 @@ namespace Swarmforge.Tests
             Assert.That(cam, Is.Not.Null);
             Assert.That(cam.orthographic, Is.False,
                 "P11 Owner approved a true perspective trial, not a flat top-down map.");
-            Assert.That(cam.fieldOfView, Is.InRange(49f, 51f));
+            Assert.That(cam.fieldOfView, Is.InRange(57f, 59f));
             Assert.That(cam.transform.eulerAngles.y, Is.InRange(0f, .01f),
                 "No yaw drift is allowed until touch aim is Unity-retested.");
             Assert.That(cam.transform.eulerAngles.x, Is.InRange(35f, 41f),
@@ -112,7 +135,7 @@ namespace Swarmforge.Tests
             Assert.That(cameraObject, Is.Not.Null);
             Camera cam = cameraObject.GetComponent<Camera>();
             Assert.That(cam.orthographic, Is.False);
-            Assert.That(cam.fieldOfView, Is.InRange(49f, 51f));
+            Assert.That(cam.fieldOfView, Is.InRange(57f, 59f));
             Assert.That(cam.backgroundColor.b, Is.GreaterThan(.85f));
             Assert.That(cam.transform.eulerAngles.x, Is.InRange(35f, 41f));
             Assert.That(green.transform.localScale.x, Is.InRange(.75f, .80f));
