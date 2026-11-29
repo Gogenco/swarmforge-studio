@@ -120,5 +120,69 @@ namespace Swarmforge.Tests
             }
         }
 
+
+        [Test]
+        public void Stage2P14_GeneratedSupplementsAndMetallicRobotLODsAreReallyBound()
+        {
+            // Source P12 + P13B + P14 triangle totals. This explicitly
+            // rejects cached P13B prefab outputs even if catalog.IsComplete.
+            V12Stage2ArtCatalog catalog = V12Stage2ArtCatalog.Load();
+            Assert.That(catalog, Is.Not.Null,
+                "Run SWARMFORGE > Stage 2 > Generate and Integrate P8 Art in a fresh P14 project.");
+            Assert.That(catalog.IsComplete, Is.True);
+            long cityTriangles = 0L;
+            foreach (MeshFilter filter in catalog.Arena.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Assert.That(filter.sharedMesh, Is.Not.Null);
+                cityTriangles += (long)filter.sharedMesh.GetIndexCount(0) / 3;
+            }
+            Assert.That(cityTriangles, Is.GreaterThanOrEqualTo(82324L),
+                "P14 city supplement (+17336 triangles) was not merged into the native arena.");
+
+            GameObject[] robots = { catalog.FriendlyMiniBot, catalog.RedEnemyRobot };
+            int[] expectedLod0 = { 4824, 4912 };
+            for (int i = 0; i < robots.Length; i++)
+            {
+                GameObject robot = robots[i];
+                Assert.That(robot, Is.Not.Null);
+                long lod0Triangles = 0L;
+                foreach (MeshFilter filter in robot.GetComponentsInChildren<MeshFilter>(true))
+                    if (filter.name.StartsWith("LOD0_"))
+                    {
+                        Assert.That(filter.sharedMesh, Is.Not.Null);
+                        lod0Triangles += (long)filter.sharedMesh.GetIndexCount(0) / 3;
+                    }
+                Assert.That(lod0Triangles, Is.GreaterThanOrEqualTo((long)expectedLod0[i]),
+                    robot.name + " must include P14 armor supplement (+480 triangles).");
+
+                LODGroup lodGroup = robot.GetComponent<LODGroup>();
+                Assert.That(lodGroup, Is.Not.Null);
+                LOD[] levels = lodGroup.GetLODs();
+                Assert.That(levels.Length, Is.EqualTo(3));
+                foreach (LOD level in levels)
+                {
+                    bool hasP14Metal = false;
+                    foreach (Renderer renderer in level.renderers)
+                    {
+                        Assert.That(renderer, Is.Not.Null);
+                        Material mat = renderer.sharedMaterial;
+                        Assert.That(mat, Is.Not.Null);
+                        if (mat.name == "P14_MechSurface")
+                        {
+                            hasP14Metal = true;
+                            Assert.That(mat.shader.name, Is.EqualTo("Universal Render Pipeline/Lit"));
+                            Assert.That(mat.GetFloat("_Metallic"), Is.EqualTo(.52f).Within(.001f));
+                            Assert.That(mat.GetFloat("_Smoothness"), Is.EqualTo(.66f).Within(.001f));
+                        }
+                    }
+                    Assert.That(hasP14Metal, Is.True,
+                        robot.name + " must use the P14 metal surface in LOD0, LOD1 and LOD2.");
+                }
+                Assert.That(robot.GetComponentsInChildren<Collider>(true).Length, Is.Zero);
+                Assert.That(robot.GetComponentsInChildren<Rigidbody>(true).Length, Is.Zero);
+            }
+            Assert.That(catalog.Arena.GetComponentsInChildren<Collider>(true).Length, Is.Zero);
+            Assert.That(catalog.Arena.GetComponentsInChildren<Rigidbody>(true).Length, Is.Zero);
+        }
     }
 }
