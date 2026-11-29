@@ -145,6 +145,9 @@ namespace Swarmforge.Art.Editor
 
             Material surface = GetMaterial("P9_AtlasSurface", shader, palette, false);
             Material glow = GetMaterial("P9_AtlasGlow", shader, palette, true);
+            Material mechSurface = GetMaterial("P14_MechSurface", shader, palette, false);
+            if (mechSurface.HasProperty("_Metallic")) mechSurface.SetFloat("_Metallic", .52f);
+            if (mechSurface.HasProperty("_Smoothness")) mechSurface.SetFloat("_Smoothness", .66f);
             // P12: physically based texture maps are real repository PNG assets.
             // Normal maps, metallic/smoothness masks and albedos import in Unity.
             Material asphalt = GetP12CityMaterial("Asphalt", shader);
@@ -163,19 +166,25 @@ namespace Swarmforge.Art.Editor
                 Dictionary<string, MeshChunk> chunks = ReadObj(Input + name + ".obj", uvForColor);
                 // P13B optional authored details are combined by existing material layer.
                 if (name == "S2_Arena" || name == "S2_FriendlyMiniBot" || name == "S2_RedEnemyRobot")
+                    {
                     AppendChunks(chunks, ReadObj(Input + name + "_P13B.obj", uvForColor));
+                    AppendChunks(chunks, ReadObj(Input + name + "_P14.obj", uvForColor));
+                }
                 var prefabRoot = new GameObject(name);
                 try
                 {
                     // Runtime-facing prefab slot remains identical. Bots now carry
                     // three real geometry LOD meshes (P12, LOD1 and LOD2).
-                    Renderer[] level0 = BuildVisualLayers(prefabRoot, name, "LOD0", chunks, materials);
+                    var modelMaterials = new Dictionary<string, Material>(materials);
+                    if (name == "S2_FriendlyMiniBot" || name == "S2_RedEnemyRobot")
+                        modelMaterials["Surface"] = mechSurface;
+                    Renderer[] level0 = BuildVisualLayers(prefabRoot, name, "LOD0", chunks, modelMaterials);
                     if (name == "S2_FriendlyMiniBot" || name == "S2_RedEnemyRobot")
                     {
                         var one = ReadObj(Input + name + "_LOD1.obj", uvForColor);
                         var two = ReadObj(Input + name + "_LOD2.obj", uvForColor);
-                        Renderer[] level1 = BuildVisualLayers(prefabRoot, name, "LOD1", one, materials);
-                        Renderer[] level2 = BuildVisualLayers(prefabRoot, name, "LOD2", two, materials);
+                        Renderer[] level1 = BuildVisualLayers(prefabRoot, name, "LOD1", one, modelMaterials);
+                        Renderer[] level2 = BuildVisualLayers(prefabRoot, name, "LOD2", two, modelMaterials);
                         var group = prefabRoot.AddComponent<LODGroup>();
                         group.SetLODs(new[]
                         {
