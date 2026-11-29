@@ -62,7 +62,7 @@ namespace Swarmforge.Tests
                 var without = Object.FindFirstObjectByType<V12TrialEntryPoint>();
                 Assert.That(without, Is.Not.Null);
                 Assert.That(without.CurrentSnapshot, Is.Not.Null);
-                int config = without.CurrentSnapshot.ConfigHash;
+                ulong config = without.CurrentSnapshot.ConfigHash;
                 int baseHP = without.CurrentSnapshot.BaseHP;
                 int fortHP = without.CurrentSnapshot.FortressHP;
                 int boxHP = without.CurrentSnapshot.BoxHP;
