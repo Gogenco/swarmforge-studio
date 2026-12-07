@@ -169,6 +169,7 @@ namespace Swarmforge.Art.Editor
                     {
                     AppendChunks(chunks, ReadObj(Input + name + "_P13B.obj", uvForColor));
                     AppendChunks(chunks, ReadObj(Input + name + "_P14.obj", uvForColor));
+                    AppendChunks(chunks, ReadObj(Input + name + "_P15.obj", uvForColor));
                 }
                 var prefabRoot = new GameObject(name);
                 try
@@ -403,9 +404,9 @@ namespace Swarmforge.Art.Editor
             if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", albedo);
             if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", albedo);
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", type == "Asphalt" ? new Color(.84f, .88f, .92f) : Color.white);
             if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", normal);
-            if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", type == "Grass" ? .35f : type == "Asphalt" ? .30f : .70f);
+            if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", type == "Grass" ? .35f : type == "Asphalt" ? .18f : type == "CityGlass" ? .25f : .70f);
             if (mat.HasProperty("_MetallicGlossMap")) mat.SetTexture("_MetallicGlossMap", mask);
             if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 1f);
             // Multiply packed Mask.A smoothness by 1 (no extra suppression).
@@ -536,9 +537,16 @@ namespace Swarmforge.Art.Editor
             var sourceVertices = new List<Vector3>();
             var result = new Dictionary<string, MeshChunk>();
             string colorName = "Carbon";
+            bool skipOldCrown = false;
+            bool replaceTrees = relativePath.EndsWith("S2_Arena.obj", StringComparison.Ordinal) || relativePath.EndsWith("S2_Arena_P13B.obj", StringComparison.Ordinal);
             foreach (string raw in File.ReadAllLines(path))
             {
                 string line = raw.Trim();
+                if (line.StartsWith("o ", StringComparison.Ordinal))
+                {
+                    skipOldCrown = replaceTrees && (line.Contains("BarkRoughTrunk") || line.Contains("TaperedLimb") || line.Contains("TwigSpur") || line.Contains("LayeredFoliageBough") || line.Contains("CrownMainLayer") || line.Contains("CrownSunlitLayer") || line.Contains("LeafSprig") || line.Contains("AsymmetricCrownCluster") || line.Contains("CrownDetail"));
+                    continue;
+                }
                 if (line.StartsWith("usemtl ", StringComparison.Ordinal))
                 {
                     colorName = line.Substring(7).Trim();
@@ -557,7 +565,7 @@ namespace Swarmforge.Art.Editor
                         float.Parse(tokens[2], CultureInfo.InvariantCulture),
                         float.Parse(tokens[3], CultureInfo.InvariantCulture)));
                 }
-                else if (tokens[0] == "f" && tokens.Length >= 4)
+                else if (tokens[0] == "f" && tokens.Length >= 4 && !skipOldCrown)
                 {
                     bool glows = colorName.StartsWith("Glow", StringComparison.Ordinal) ||
                         colorName == "Visor" || colorName == "VisorRed";
